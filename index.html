@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Leggiamo</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone/icona-192.png">
+<link rel="apple-touch-icon" href="icone/icona-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ SCHERMATA 1: HOME (la vede la bambina) ============ -->
+<section id="home" class="schermata attiva">
+  <button id="ingranaggio" aria-label="Area nonni: tieni premuto 3 secondi">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><circle id="anello" cx="24" cy="24" r="21"/><path d="M24 15a9 9 0 1 0 0 18a9 9 0 1 0 0-18zm0 5a4 4 0 1 1 0 8a4 4 0 1 1 0-8z"/></svg>
+  </button>
+  <h1 class="titolo">leggiamo</h1>
+  <div id="gruppi"></div>
+  <p id="vuoto" class="nascosto">Non ci sono ancora parole.<br>Tieni premuto l'ingranaggio in alto a destra per 3 secondi.</p>
+</section>
+
+<!-- ============ SCHERMATA 2: SESSIONE "CARTELLONE" ============ -->
+<section id="sessione" class="schermata">
+  <button id="esci-sessione" aria-label="Fine">×</button>
+  <div id="cartellone">
+    <span id="parola"></span>
+    <img id="foto" alt="" class="nascosto">
+    <svg id="stella" class="nascosto" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6l12.9 28.6 31.1 3.4-23.3 21 6.5 30.7L50 74 22.8 89.7l6.5-30.7L6 38l31.1-3.4z"/></svg>
+  </div>
+  <button id="avanti" aria-label="Parola successiva">›</button>
+</section>
+
+<!-- ============ SCHERMATA 3: AREA NONNI (configurazione) ============ -->
+<section id="genitori" class="schermata">
+  <header class="barra">
+    <button id="esci-genitori" class="btn">‹ esci</button>
+    <nav class="schede">
+      <button data-scheda="parole" class="attiva">Parole</button>
+      <button data-scheda="impostazioni">Impostazioni</button>
+      <button data-scheda="archivio">Copia di sicurezza</button>
+    </nav>
+  </header>
+
+  <!-- Scheda PAROLE -->
+  <div id="scheda-parole" class="scheda attiva">
+    <div class="riga-comandi">
+      <button id="nuova" class="btn primario">+ nuova parola</button>
+      <button id="importa-mp3" class="btn">importa più file audio</button>
+      <label class="filtro">gruppo
+        <select id="filtro-gruppo"></select>
+      </label>
+    </div>
+    <ul id="elenco"></ul>
+  </div>
+
+  <!-- Scheda IMPOSTAZIONI -->
+  <div id="scheda-impostazioni" class="scheda">
+    <form id="form-imp" class="modulo">
+      <label>Parole per sessione <input type="number" name="perSessione" min="1" max="20"></label>
+      <label>Avanzamento
+        <select name="automatico"><option value="1">automatico</option><option value="0">a mano (tocco ›)</option></select>
+      </label>
+      <label>Pausa dopo il suono (secondi) <input type="number" name="pausa" min="0.5" max="10" step="0.5"></label>
+      <label>Colore della parola <input type="color" name="colore"></label>
+      <label>Grandezza della parola (<span id="val-dim"></span>% dello schermo)
+        <input type="range" name="dimensione" min="10" max="60"></label>
+      <label class="spunta"><input type="checkbox" name="casuale"> mescola l'ordine delle parole</label>
+      <label class="spunta"><input type="checkbox" name="fotoDopo"> mostra la foto <em>dopo</em> la parola (mai insieme)</label>
+      <label class="spunta"><input type="checkbox" name="pulisciAudio"> ripulisci i suoni nuovi (togli silenzi, uniforma il volume)</label>
+    </form>
+    <div id="anteprima"><span>mamma</span></div>
+  </div>
+
+  <!-- Scheda ARCHIVIO -->
+  <div id="scheda-archivio" class="scheda">
+    <div class="modulo">
+      <p>Le parole, i suoni e le foto sono salvati <strong>solo su questo tablet</strong>.
+         Ogni tanto conviene salvarne una copia (per esempio su Google Drive o su una chiavetta):
+         serve anche per trasferire tutto su un altro tablet.</p>
+      <button id="esporta" class="btn primario">Salva copia di sicurezza</button>
+      <label class="btn">Ripristina da una copia… <input type="file" id="importa-copia" accept=".json,application/json" hidden></label>
+      <p id="spazio" class="nota"></p>
+    </div>
+  </div>
+</section>
+
+<!-- Finestra di dialogo riutilizzabile (gli alert del browser sono brutti) -->
+<div id="velo" class="nascosto"><div id="finestra" role="dialog" aria-modal="true"></div></div>
+
+<script src="db.js"></script>
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
