@@ -68,13 +68,13 @@ body { font: 18px/1.45 Andika, system-ui, sans-serif; color: var(--inchiostro); 
 .filtro { margin-left: auto; display: flex; gap: 8px; align-items: center; color: var(--grigio); }
 select, input[type=text], input[type=number] { font: inherit; font-size: 18px; padding: 8px 10px; border: 2px solid var(--linea); border-radius: 10px; background: #fff; min-height: 48px; }
 
-#elenco { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-#elenco li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 10px 12px; }
-#elenco li.riposo { opacity: .55; }
-#elenco .testo { color: var(--rosso); font-weight: 700; font-size: 28px; flex: 1 1 140px; }
-#elenco .info { color: var(--grigio); font-size: 15px; flex: 1 1 160px; }
-#elenco img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
-#elenco .azioni { display: flex; gap: 6px; flex-wrap: wrap; }
+.lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 10px 12px; }
+.lista li.riposo { opacity: .55; }
+.lista .testo { color: var(--rosso); font-weight: 700; font-size: 28px; flex: 1 1 140px; }
+.lista .info { color: var(--grigio); font-size: 15px; flex: 1 1 160px; }
+.lista img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
+.lista .azioni { display: flex; gap: 6px; flex-wrap: wrap; }
 
 .modulo { display: grid; gap: 16px; max-width: 640px; }
 .modulo label { display: grid; gap: 6px; }
@@ -97,3 +97,7 @@ select, input[type=text], input[type=number] { font: inherit; font-size: 18px; p
 .registrando { background: var(--rosso) !important; color: #fff !important; animation: pulsa 1s infinite; }
 @keyframes pulsa { 50% { opacity: .6; } }
 #finestra > label { display: grid; gap: 6px; }
+.chip-riga { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: inherit; min-height: 44px; padding: 6px 16px; border-radius: 999px; border: 2px solid var(--linea); background: #fff; color: var(--inchiostro); cursor: pointer; }
+.chip.scelto { background: var(--rosso); border-color: var(--rosso); color: #fff; }
+.chip.parola { font-weight: 700; font-size: 22px; }

@@ -63,6 +63,19 @@ function conferma(testo, si = 'Sì', no = 'Annulla') {
   });
 }
 function avviso(testo) { return conferma(testo, 'OK', 'Chiudi'); }
+// Chiede un testo; restituisce una Promise con il testo, o null se annullato
+function chiediTesto(titolo, valore = '') {
+  return new Promise(ok => {
+    const f = apriFinestra(`<h2>${titolo}</h2>
+      <input type="text" id="d-testo" value="${esc(valore)}" autocomplete="off" autocapitalize="none">
+      <div class="pulsanti"><button class="btn" data-r="0">Annulla</button><button class="btn primario" data-r="1">OK</button></div>`);
+    const campo = f.querySelector('#d-testo');
+    const fine = si => { const v = campo.value.trim(); chiudiFinestra(); ok(si && v ? v : null); };
+    f.querySelectorAll('[data-r]').forEach(b => b.onclick = () => fine(b.dataset.r === '1'));
+    campo.onkeydown = e => { if (e.key === 'Enter') fine(true); };
+    campo.focus(); campo.select();
+  });
+}
 
 // Riduce le foto (quelle del tablet sono enormi) a max 1280 pixel
 async function riduciFoto(file) {
@@ -80,10 +93,13 @@ async function riduciFoto(file) {
 async function disegnaHome() {
   const parole = (await DB.tutte()).filter(p => p.attiva);
   const conteggio = {};
-  parole.forEach(p => conteggio[p.gruppo] = (conteggio[p.gruppo] || 0) + 1);
-  const gruppi = Object.keys(conteggio).sort();
-  let html = gruppi.map(g => `<button data-g="${esc(g)}">${esc(g)}<small>${conteggio[g]} ${conteggio[g] === 1 ? "parola" : "parole"}</small></button>`).join('');
-  if (gruppi.length > 1) html += `<button data-g="">tutte<small>${parole.length} parole</small></button>`;
+  parole.forEach(p => p.gruppi.forEach(g => conteggio[g] = (conteggio[g] || 0) + 1));
+  const gruppi = Object.keys(conteggio).sort((a, b) => a.localeCompare(b));
+  const nParole = n => `${n} ${n === 1 ? 'parola' : 'parole'}`;
+  let html = gruppi.map(g => `<button data-g="${esc(g)}">${esc(g)}<small>${nParole(conteggio[g])}</small></button>`).join('');
+  // "tutte" serve se ci sono più gruppi, o parole senza gruppo
+  if (gruppi.length > 1 || parole.some(p => !p.gruppi.length))
+    html += `<button data-g="">tutte<small>${nParole(parole.length)}</small></button>`;
   $('#gruppi').innerHTML = html;
   $('#vuoto').classList.toggle('nascosto', parole.length > 0);
   $$('#gruppi button').forEach(b => b.onclick = () => avviaSessione(b.dataset.g));
@@ -110,7 +126,7 @@ let sessione = null;   // { lista, indice, giro }
 let blocco = null;     // per tenere acceso lo schermo
 
 async function avviaSessione(gruppo) {
-  let lista = (await DB.tutte()).filter(p => p.attiva && (!gruppo || p.gruppo === gruppo));
+  let lista = (await DB.tutte()).filter(p => p.attiva && (!gruppo || p.gruppi.includes(gruppo)));
   // Prima le parole viste meno volte e da più tempo
   lista.sort((a, b) => (a.viste - b.viste) || ((a.ultimaVista || 0) - (b.ultimaVista || 0)));
   lista = lista.slice(0, imp.perSessione);
@@ -220,25 +236,36 @@ function apriScheda(nome) {
   $$('.schede button').forEach(b => b.classList.toggle('attiva', b.dataset.scheda === nome));
   $$('.scheda').forEach(s => s.classList.toggle('attiva', s.id === 'scheda-' + nome));
   if (nome === 'parole') disegnaElenco();
+  if (nome === 'gruppi') disegnaGruppi();
   if (nome === 'impostazioni') caricaFormImp();
   if (nome === 'archivio') mostraSpazio();
 }
 $$('.schede button').forEach(b => b.onclick = () => apriScheda(b.dataset.scheda));
 
+// I gruppi creati vengono ricordati anche se sono ancora vuoti
+function gruppiCreati() {
+  try { return JSON.parse(localStorage.getItem('leggiamo-gruppi') || '[]'); } catch (e) { return []; }
+}
+function salvaGruppiCreati(lista) {
+  try { localStorage.setItem('leggiamo-gruppi', JSON.stringify([...new Set(lista)])); } catch (e) {}
+}
+// Tutti i gruppi: quelli creati + quelli usati dalle parole, in ordine alfabetico
 async function elencoGruppi() {
-  return [...new Set((await DB.tutte()).map(p => p.gruppo))].sort();
+  const s = new Set(gruppiCreati());
+  (await DB.tutte()).forEach(p => p.gruppi.forEach(g => s.add(g)));
+  return [...s].sort((a, b) => a.localeCompare(b));
 }
 
 async function disegnaElenco() {
   const tutte = await DB.tutte();
-  const gruppi = [...new Set(tutte.map(p => p.gruppo))].sort();
+  const gruppi = await elencoGruppi();
   const sel = $('#filtro-gruppo');
   const scelto = sel.value;
   sel.innerHTML = '<option value="">tutti</option>' + gruppi.map(g => `<option>${esc(g)}</option>`).join('');
   sel.value = gruppi.includes(scelto) ? scelto : '';
 
-  const lista = tutte.filter(p => !sel.value || p.gruppo === sel.value)
-                     .sort((a, b) => a.gruppo.localeCompare(b.gruppo) || a.testo.localeCompare(b.testo));
+  const lista = tutte.filter(p => !sel.value || p.gruppi.includes(sel.value))
+                     .sort((a, b) => a.testo.localeCompare(b.testo));
   // Le miniature delle foto sono URL temporanei: li libero a ogni ridisegno
   $$('#elenco img').forEach(i => URL.revokeObjectURL(i.src));
   $('#elenco').innerHTML = lista.length ? lista.map(p => `
@@ -246,7 +273,7 @@ async function disegnaElenco() {
       <button class="btn piccolo" data-a="ascolta" ${p.audio ? '' : 'disabled'} aria-label="Ascolta">▶</button>
       <span class="testo">${esc(p.testo)}</span>
       ${p.foto ? `<img src="${URL.createObjectURL(p.foto)}" alt="">` : ''}
-      <span class="info">${esc(p.gruppo)} · vista ${p.viste || 0} volte${p.attiva ? '' : ' · a riposo'}${p.audio ? '' : ' · <b>senza suono</b>'}</span>
+      <span class="info">${p.gruppi.length ? esc(p.gruppi.join(', ')) : '<b>nessun gruppo</b>'} · vista ${p.viste || 0} volte${p.attiva ? '' : ' · a riposo'}${p.audio ? '' : ' · <b>senza suono</b>'}</span>
       <span class="azioni">
         <button class="btn piccolo" data-a="riposo">${p.attiva ? 'metti a riposo' : 'riattiva'}</button>
         <button class="btn piccolo" data-a="modifica">modifica</button>
@@ -271,13 +298,50 @@ $('#elenco').addEventListener('click', async e => {
   }
 });
 
+// ---------- Scelta dei gruppi con bottoni "accendi/spegni" ----------
+const HTML_SCELTA_GRUPPI = `
+  <div class="riquadro">
+    <strong>Gruppi <span class="nota">(tocca per accendere o spegnere; una parola può stare in più gruppi)</span></strong>
+    <div class="chip-riga"></div>
+    <div class="riga">
+      <input type="text" class="nuovo-gruppo" placeholder="nuovo gruppo…" autocomplete="off" autocapitalize="none">
+      <button type="button" class="btn agg-gruppo">+ crea</button>
+    </div>
+  </div>`;
+
+// Disegna i bottoni dentro la finestra "f"; restituisce una funzione
+// che, chiamata al momento del salvataggio, dà l'elenco dei gruppi scelti
+function sceltaGruppi(f, tutti, scelti) {
+  const sel = new Set(scelti);
+  const riga = f.querySelector('.chip-riga'), nuovo = f.querySelector('.nuovo-gruppo');
+  const disegna = () => {
+    const nomi = [...new Set([...tutti, ...sel])].sort((a, b) => a.localeCompare(b));
+    riga.innerHTML = nomi.length
+      ? nomi.map(g => `<button type="button" class="chip ${sel.has(g) ? 'scelto' : ''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')
+      : '<span class="nota">Nessun gruppo: scrivine uno qui sotto e premi «+ crea».</span>';
+  };
+  riga.onclick = e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    sel.has(b.dataset.g) ? sel.delete(b.dataset.g) : sel.add(b.dataset.g);
+    disegna();
+  };
+  const aggiungi = () => {
+    const g = nuovo.value.trim(); if (!g) return;
+    sel.add(g); nuovo.value = ''; disegna();
+  };
+  f.querySelector('.agg-gruppo').onclick = aggiungi;
+  nuovo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); aggiungi(); } };
+  disegna();
+  return () => { aggiungi(); return [...sel]; };   // se c'è un nome scritto ma non "creato", lo prendo lo stesso
+}
+
 // ---------- Inserimento / modifica di una parola ----------
 $('#nuova').onclick = () => editor(null);
 
 async function editor(originale) {
   // Copia di lavoro del record (se nuovo, record vuoto)
   const p = originale ? { ...originale } : {
-    testo: '', gruppo: $('#filtro-gruppo').value || 'famiglia', audio: null, foto: null,
+    testo: '', gruppi: $('#filtro-gruppo').value ? [$('#filtro-gruppo').value] : [], audio: null, foto: null,
     attiva: true, stato: 'nuova', viste: 0, ultimaVista: null, creata: Date.now()
   };
   const gruppi = await elencoGruppi();
@@ -285,9 +349,7 @@ async function editor(originale) {
     <h2>${originale ? 'Modifica parola' : 'Nuova parola'}</h2>
     <label>Parola (in minuscolo)
       <input type="text" id="e-testo" value="${esc(p.testo)}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-    <label>Gruppo
-      <input type="text" id="e-gruppo" value="${esc(p.gruppo)}" list="e-gruppi" autocomplete="off" autocapitalize="none">
-      <datalist id="e-gruppi">${gruppi.map(g => `<option value="${esc(g)}">`).join('')}</datalist></label>
+    ${HTML_SCELTA_GRUPPI}
     <div class="riquadro">
       <strong>Suono</strong>
       <span id="e-stato-audio" class="nota"></span>
@@ -309,6 +371,8 @@ async function editor(originale) {
       <button class="btn" id="e-annulla">Annulla</button>
       <button class="btn primario" id="e-salva">Salva</button>
     </div>`);
+
+  const leggiGruppi = sceltaGruppi(f, gruppi, p.gruppi);
 
   const aggiorna = () => {
     f.querySelector('#e-stato-audio').textContent = p.audio ? 'suono presente' : 'nessun suono: registralo o scegli un file mp3';
@@ -357,12 +421,25 @@ async function editor(originale) {
   f.querySelector('#e-salva').onclick = async () => {
     if (registrando) return;
     p.testo = f.querySelector('#e-testo').value.trim();
-    p.gruppo = f.querySelector('#e-gruppo').value.trim() || 'parole';
+    p.gruppi = leggiGruppi();
     if (!p.testo) { f.querySelector('#e-testo').focus(); return; }
     Audio2.ferma();
-    await DB.salva(p);
+    salvaGruppiCreati([...gruppiCreati(), ...p.gruppi]);
+
+    // La chiave è la parola: se esiste già un'altra «mamma», le unisco
+    const doppia = (await DB.tutte()).find(x => x.testo === p.testo && x.id !== p.id);
+    if (!doppia) {
+      await DB.salva(p);
+    } else {
+      doppia.gruppi = [...new Set([...doppia.gruppi, ...p.gruppi])];
+      if (p.foto) doppia.foto = p.foto;
+      if (p.audio && (!doppia.audio || await conferma(
+          `«${esc(p.testo)}» esiste già: le aggiungo i gruppi scelti.<br>Vuoi anche <b>sostituire la sua voce</b> con quella nuova?`,
+          'Sostituisci la voce', 'Tieni la vecchia'))) doppia.audio = p.audio;
+      if (p.id) await DB.cancella(p.id);   // il record rinominato confluisce nell'altro
+      await DB.salva(doppia);
+    }
     chiudiFinestra();
-    $('#filtro-gruppo').value = p.gruppo;
     disegnaElenco();
   };
   if (!originale) f.querySelector('#e-testo').focus();
@@ -377,33 +454,114 @@ $('#importa-mp3').onclick = async () => {
   const f = apriFinestra(`
     <h2>Importa più file audio</h2>
     <p class="nota">Ogni file diventa una parola: il nome del file è la parola
-       (es. <b>cane.mp3</b> → «cane»). Le parole già presenti vengono saltate.</p>
-    <label>Gruppo in cui metterle
-      <input type="text" id="i-gruppo" value="${esc($('#filtro-gruppo').value || 'parole')}" list="i-gruppi" autocapitalize="none">
-      <datalist id="i-gruppi">${gruppi.map(g => `<option value="${esc(g)}">`).join('')}</datalist></label>
+       (es. <b>cane.mp3</b> → «cane»). Se una parola c'è già, le aggiungo solo i gruppi scelti.</p>
+    ${HTML_SCELTA_GRUPPI}
     <p id="i-stato" class="nota"></p>
     <div class="pulsanti">
       <button class="btn" id="i-annulla">Chiudi</button>
       <label class="btn primario">scegli i file… <input type="file" id="i-file" accept="audio/*" multiple hidden></label>
     </div>`);
+  const leggiGruppi = sceltaGruppi(f, gruppi, $('#filtro-gruppo').value ? [$('#filtro-gruppo').value] : []);
   f.querySelector('#i-annulla').onclick = () => { chiudiFinestra(); disegnaElenco(); };
   f.querySelector('#i-file').onchange = async e => {
     const files = [...e.target.files];
-    const gruppo = f.querySelector('#i-gruppo').value.trim() || 'parole';
-    const esistenti = new Set((await DB.tutte()).map(p => p.testo));
-    let fatte = 0, saltate = 0;
+    const gruppiScelti = leggiGruppi();
+    salvaGruppiCreati([...gruppiCreati(), ...gruppiScelti]);
+    const esistenti = new Map((await DB.tutte()).map(p => [p.testo, p]));
+    let fatte = 0, aggiornate = 0;
     for (const file of files) {
       const testo = nomeDaFile(file.name);
-      if (esistenti.has(testo)) { saltate++; continue; }
-      f.querySelector('#i-stato').textContent = `Importo «${testo}»… (${fatte + saltate + 1} di ${files.length})`;
+      f.querySelector('#i-stato').textContent = `Importo «${testo}»… (${fatte + aggiornate + 1} di ${files.length})`;
+      const vecchia = esistenti.get(testo);
+      if (vecchia) {
+        vecchia.gruppi = [...new Set([...vecchia.gruppi, ...gruppiScelti])];
+        await DB.salva(vecchia); aggiornate++; continue;
+      }
       const audio = imp.pulisciAudio ? await Audio2.ripulisci(file) : file;
-      await DB.salva({ testo, gruppo, audio, foto: null, attiva: true, stato: 'nuova', viste: 0, ultimaVista: null, creata: Date.now() });
-      esistenti.add(testo); fatte++;
+      const nuova = { testo, gruppi: [...gruppiScelti], audio, foto: null, attiva: true, stato: 'nuova', viste: 0, ultimaVista: null, creata: Date.now() };
+      nuova.id = await DB.salva(nuova);
+      esistenti.set(testo, nuova); fatte++;
     }
-    f.querySelector('#i-stato').textContent = `Fatto: ${fatte} parole importate` + (saltate ? `, ${saltate} saltate perché già presenti.` : '.');
+    f.querySelector('#i-stato').textContent = `Fatto: ${fatte} parole nuove` + (aggiornate ? `, ${aggiornate} già presenti (ho aggiunto i gruppi).` : '.');
     $('#filtro-gruppo').value = '';
   };
 };
+
+// ---------------------------------------------------------------------
+// 5b. AREA NONNI - SCHEDA GRUPPI
+// ---------------------------------------------------------------------
+async function disegnaGruppi() {
+  const tutte = await DB.tutte();
+  const gruppi = await elencoGruppi();
+  $('#elenco-gruppi').innerHTML = gruppi.length ? gruppi.map(g => {
+    const n = tutte.filter(p => p.gruppi.includes(g)).length;
+    return `<li data-g="${esc(g)}">
+      <span class="testo">${esc(g)}</span>
+      <span class="info">${n} ${n === 1 ? 'parola' : 'parole'}</span>
+      <span class="azioni">
+        <button class="btn piccolo" data-a="parole">scegli le parole</button>
+        <button class="btn piccolo" data-a="rinomina">rinomina</button>
+        <button class="btn piccolo rosso" data-a="elimina">elimina</button>
+      </span></li>`;
+  }).join('') : '<p class="nota">Nessun gruppo. Scrivi un nome qui sopra e premi «+ crea gruppo».</p>';
+}
+
+$('#g-crea').onclick = async () => {
+  const nome = $('#g-nuovo').value.trim(); if (!nome) return $('#g-nuovo').focus();
+  salvaGruppiCreati([...gruppiCreati(), nome]);
+  $('#g-nuovo').value = '';
+  await disegnaGruppi();
+  scegliParole(nome);       // appena creato, si scelgono subito le parole
+};
+$('#g-nuovo').onkeydown = e => { if (e.key === 'Enter') $('#g-crea').click(); };
+
+$('#elenco-gruppi').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const g = b.closest('li').dataset.g;
+  const tutte = await DB.tutte();
+  if (b.dataset.a === 'parole') return scegliParole(g);
+  if (b.dataset.a === 'rinomina') {
+    const nuovo = await chiediTesto(`Nuovo nome per «${esc(g)}»`, g);
+    if (!nuovo || nuovo === g) return;
+    for (const p of tutte) if (p.gruppi.includes(g)) {
+      p.gruppi = [...new Set(p.gruppi.map(x => x === g ? nuovo : x))];
+      await DB.salva(p);
+    }
+    salvaGruppiCreati(gruppiCreati().map(x => x === g ? nuovo : x));
+  }
+  if (b.dataset.a === 'elimina') {
+    if (!await conferma(`Eliminare il gruppo «${esc(g)}»?<br>Le parole <b>restano</b>: tolgo solo il gruppo.`, 'Elimina gruppo')) return;
+    for (const p of tutte) if (p.gruppi.includes(g)) {
+      p.gruppi = p.gruppi.filter(x => x !== g);
+      await DB.salva(p);
+    }
+    salvaGruppiCreati(gruppiCreati().filter(x => x !== g));
+  }
+  disegnaGruppi();
+});
+
+// Finestra con tutte le parole: si accendono quelle che fanno parte del gruppo
+async function scegliParole(g) {
+  const tutte = (await DB.tutte()).sort((a, b) => a.testo.localeCompare(b.testo));
+  const f = apriFinestra(`<h2>Parole del gruppo «${esc(g)}»</h2>
+    <p class="nota">Tocca le parole per metterle o toglierle dal gruppo.</p>
+    <div class="chip-riga">${tutte.length ? tutte.map(p =>
+      `<button type="button" class="chip parola ${p.gruppi.includes(g) ? 'scelto' : ''}" data-id="${p.id}">${esc(p.testo)}</button>`).join('')
+      : '<span class="nota">Non ci sono ancora parole.</span>'}</div>
+    <p class="nota" id="sp-conta"></p>
+    <div class="pulsanti"><button class="btn primario" id="sp-fatto">Fatto</button></div>`);
+  const conta = () => f.querySelector('#sp-conta').textContent = `Nel gruppo: ${f.querySelectorAll('.chip.scelto').length}`;
+  conta();
+  f.querySelector('.chip-riga').onclick = async e => {
+    const c = e.target.closest('.chip'); if (!c) return;
+    const p = await DB.leggi(Number(c.dataset.id));
+    p.gruppi = p.gruppi.includes(g) ? p.gruppi.filter(x => x !== g) : [...p.gruppi, g];
+    await DB.salva(p);
+    c.classList.toggle('scelto', p.gruppi.includes(g));
+    conta();
+  };
+  f.querySelector('#sp-fatto').onclick = () => { chiudiFinestra(); disegnaGruppi(); };
+}
 
 // ---------------------------------------------------------------------
 // 6. SCHEDA IMPOSTAZIONI
@@ -443,7 +601,7 @@ $('#esporta').onclick = async () => {
   const parole = await DB.tutte();
   const righe = [];
   for (const p of parole) righe.push({ ...p, id: undefined, audio: await blobInTesto(p.audio), foto: await blobInTesto(p.foto) });
-  const file = new Blob([JSON.stringify({ app: 'leggiamo', versione: 1, impostazioni: imp, parole: righe })], { type: 'application/json' });
+  const file = new Blob([JSON.stringify({ app: 'leggiamo', versione: 2, impostazioni: imp, gruppi: await elencoGruppi(), parole: righe })], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
   const oggi = new Date(), dd = n => String(n).padStart(2, '0');
@@ -458,11 +616,17 @@ $('#importa-copia').onchange = async e => {
   let dati;
   try { dati = JSON.parse(await file.text()); if (dati.app !== 'leggiamo') throw 0; }
   catch (err) { return avviso('Questo file non è una copia di «leggiamo».'); }
-  if (!await conferma(`La copia contiene ${dati.parole.length} parole. Le aggiungo a quelle presenti (le parole già presenti non vengono toccate)?`, 'Ripristina')) return;
-  const esistenti = new Set((await DB.tutte()).map(p => p.testo));
+  if (!await conferma(`La copia contiene ${dati.parole.length} parole. Le aggiungo a quelle presenti (alle parole già presenti aggiungo solo i gruppi)?`, 'Ripristina')) return;
+  salvaGruppiCreati([...gruppiCreati(), ...(dati.gruppi || [])]);
+  const esistenti = new Map((await DB.tutte()).map(p => [p.testo, p]));
   let n = 0;
   for (const r of dati.parole) {
-    if (esistenti.has(r.testo)) continue;
+    DB.normalizza(r);
+    const vecchia = esistenti.get(r.testo);
+    if (vecchia) {   // già presente: aggiungo solo i gruppi mancanti
+      vecchia.gruppi = [...new Set([...vecchia.gruppi, ...r.gruppi])];
+      await DB.salva(vecchia); continue;
+    }
     delete r.id;
     r.audio = await testoInBlob(r.audio);
     r.foto = await testoInBlob(r.foto);

@@ -33,7 +33,11 @@ Nota: il repository pubblico contiene solo il programma. Parole, voci e foto res
 
 - **Area nonni:** tenere premuto l'ingranaggio in alto a destra per 3 secondi.
 - **Nuova parola:** si scrive la parola, poi si registra la voce (● registra, si parla, ■ ferma) oppure si sceglie un mp3.
-- **Importa più file audio:** si scelgono molti mp3 insieme; da `cane.mp3` nasce la parola «cane».
+- **Gruppi:** una parola può stare in più gruppi (per esempio «mamma» in *famiglia* e in *donne*). Ogni parola ha una sola voce e un solo contatore, qualunque sia il gruppo.
+  - Nella scheda **Gruppi** si crea un gruppo, poi con **scegli le parole** si accendono quelle che ne fanno parte. Da qui si può anche rinominare o eliminare un gruppo: le parole restano.
+  - Nella finestra della parola i gruppi sono bottoni da accendere e spegnere; con **+ crea** se ne aggiunge uno nuovo.
+  - Se si inserisce una parola che esiste già, le due vengono unite.
+- **Importa più file audio:** si scelgono molti mp3 insieme; da `cane.mp3` nasce la parola «cane». Se la parola esiste già, le vengono aggiunti i gruppi scelti.
 - **Metti a riposo:** la parola resta in archivio ma non compare nelle sessioni (rotazione alla Doman).
 - **Sessione:** dalla home si tocca un gruppo. Toccando la parola si risente il suono. × chiude la sessione.
 - **Copia di sicurezza:** salva un file `.json` con tutto (parole, voci, foto). Serve anche per passare i dati su un altro tablet.

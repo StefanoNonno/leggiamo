@@ -39,6 +39,7 @@
     <button id="esci-genitori" class="btn">‹ esci</button>
     <nav class="schede">
       <button data-scheda="parole" class="attiva">Parole</button>
+      <button data-scheda="gruppi">Gruppi</button>
       <button data-scheda="impostazioni">Impostazioni</button>
       <button data-scheda="archivio">Copia di sicurezza</button>
     </nav>
@@ -53,7 +54,16 @@
         <select id="filtro-gruppo"></select>
       </label>
     </div>
-    <ul id="elenco"></ul>
+    <ul id="elenco" class="lista"></ul>
+  </div>
+
+  <!-- Scheda GRUPPI -->
+  <div id="scheda-gruppi" class="scheda">
+    <div class="riga-comandi">
+      <input type="text" id="g-nuovo" placeholder="nome del nuovo gruppo" autocomplete="off" autocapitalize="none">
+      <button id="g-crea" class="btn primario">+ crea gruppo</button>
+    </div>
+    <ul id="elenco-gruppi" class="lista"></ul>
   </div>
 
   <!-- Scheda IMPOSTAZIONI -->

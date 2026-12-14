@@ -7,7 +7,7 @@
 //  Tracciato del record PAROLA:
 //    id           numero (assegnato in automatico)
 //    testo        "cane"
-//    gruppo       "animali"
+//    gruppi       ["famiglia", "donne"]  (una parola può stare in più gruppi)
 //    audio        il suono (Blob = dato binario, come un campo PIC X lunghissimo)
 //    foto         l'immagine (Blob) oppure null
 //    attiva       true = entra nelle sessioni, false = "a riposo"
@@ -50,9 +50,20 @@ const DB = (() => {
     });
   }
 
+  // Conversione dei record vecchi: il campo "gruppo" (uno solo)
+  // diventa "gruppi" (un elenco, come una OCCURS in COBOL)
+  function normalizza(p) {
+    if (p && !Array.isArray(p.gruppi)) {
+      p.gruppi = p.gruppo ? [p.gruppo] : [];
+      delete p.gruppo;
+    }
+    return p;
+  }
+
   return {
-    tutte:    ()  => esegui('readonly',  s => s.getAll()),   // READ di tutto il file
-    leggi:    id  => esegui('readonly',  s => s.get(id)),    // READ per chiave
+    normalizza,
+    tutte:    async () => (await esegui('readonly', s => s.getAll())).map(normalizza), // READ di tutto il file
+    leggi:    async id => normalizza(await esegui('readonly', s => s.get(id))),       // READ per chiave
     salva:    rec => esegui('readwrite', s => s.put(rec)),   // WRITE o REWRITE (restituisce l'id)
     cancella: id  => esegui('readwrite', s => s.delete(id)), // DELETE
   };
