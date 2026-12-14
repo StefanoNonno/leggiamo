@@ -74,10 +74,12 @@
       <label>Avanzamento
         <select name="automatico"><option value="1">automatico</option><option value="0">a mano (tocco ›)</option></select>
       </label>
+      <label class="spunta"><input type="checkbox" name="suono"> suono attivo (spento: la parola la dice il nonno, o la bambina)</label>
+      <label>Attesa tra la comparsa della parola e il suono (secondi) <input type="number" name="attesaVoce" min="0" max="5" step="0.1"></label>
       <label>Pausa dopo il suono (secondi) <input type="number" name="pausa" min="0.5" max="10" step="0.5"></label>
       <label>Schermo bianco tra una parola e l'altra (secondi, 0 = nessuno) <input type="number" name="bianco" min="0" max="3" step="0.1"></label>
       <label>Colore della parola <input type="color" name="colore"></label>
-      <label>Grandezza della parola (<span id="val-dim"></span>% dello schermo)
+      <label><span>Grandezza della parola (<span id="val-dim"></span>% dello schermo)</span>
         <input type="range" name="dimensione" min="10" max="60"></label>
       <label class="spunta"><input type="checkbox" name="casuale"> mescola l'ordine delle parole</label>
       <label class="spunta"><input type="checkbox" name="fotoDopo"> mostra la foto <em>dopo</em> la parola (mai insieme)</label>

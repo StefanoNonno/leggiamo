@@ -1,7 +1,7 @@
 // Service worker: tiene una copia dei file dell'app sul tablet,
 // così funziona anche senza internet.
 // Quando cambio i file, aumento il numero di versione qui sotto.
-const VERSIONE = 'leggiamo-v3';
+const VERSIONE = 'leggiamo-v4';
 const FILE = [
   './', 'index.html', 'style.css', 'db.js', 'audio.js', 'app.js', 'manifest.webmanifest',
   'font/andika-400.woff2', 'font/andika-700.woff2', 'icone/icona-192.png', 'icone/icona-512.png'

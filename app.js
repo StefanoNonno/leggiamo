@@ -22,6 +22,8 @@ const IMP_BASE = {
   perSessione: 5,        // Doman: gruppi di 5 parole
   automatico: true,      // avanza da solo
   pausa: 1.5,            // secondi di pausa dopo il suono
+  attesaVoce: 1,         // secondi tra la comparsa della parola e la voce
+  suono: true,           // false = la parola la dice il nonno (o la bambina!)
   bianco: 0.3,           // secondi di schermo bianco tra una parola e l'altra
   colore: '#d00000',     // rosso
   dimensione: 38,        // altezza della parola in % dello schermo
@@ -203,8 +205,9 @@ async function mostraParola(p) {
   el.style.visibility = 'visible';
 
   // Lo sguardo arriva prima sulla parola, poi la voce la "legge"
-  await attesa(400); if (!ancora()) return;
-  await Audio2.suona(p.audio); if (!ancora()) return;
+  await attesa(imp.attesaVoce * 1000); if (!ancora()) return;
+  if (imp.suono) { await Audio2.suona(p.audio); if (!ancora()) return; }
+  else { await attesa(1000); if (!ancora()) return; }   // senza suono: tempo per dirla a voce
 
   p.viste = (p.viste || 0) + 1;
   p.ultimaVista = Date.now();
@@ -257,7 +260,7 @@ function esciSessione() {
 
 // Tocchi durante la sessione
 $('#parola').addEventListener('click', () => {       // tocca la parola: la risente
-  if (sessione && !sessione.finita) Audio2.suona(sessione.lista[sessione.indice].audio);
+  if (sessione && !sessione.finita && imp.suono) Audio2.suona(sessione.lista[sessione.indice].audio);
 });
 $('#avanti').addEventListener('click', e => { e.stopPropagation(); Audio2.ferma(); prossima(); });
 $('#indietro').addEventListener('click', e => { e.stopPropagation(); Audio2.ferma(); precedente(); });
