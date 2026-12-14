@@ -43,8 +43,10 @@ body { font: 18px/1.45 Andika, system-ui, sans-serif; color: var(--inchiostro); 
 @keyframes cresce { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #stella:not(.nascosto) { animation: none; } #ingranaggio.premuto #anello { transition-duration: 0s; } }
 
-#esci-sessione, #avanti { position: absolute; border: 0; background: none; color: #ddd; cursor: pointer; font-family: system-ui, sans-serif; }
+#esci-sessione, #avanti, #indietro { position: absolute; border: 0; background: none; color: #ddd; cursor: pointer; font-family: system-ui, sans-serif; }
 #esci-sessione { top: 8px; left: 14px; font-size: 44px; width: 64px; height: 64px; }
+#avanti, #indietro { bottom: 14px; font-size: 80px; width: 96px; height: 96px; line-height: 1; color: #ccc; }
+#indietro { left: 18px; }
 #avanti { bottom: 14px; right: 18px; font-size: 80px; width: 96px; height: 96px; line-height: 1; color: #ccc; }
 
 /* ---------- AREA NONNI ---------- */

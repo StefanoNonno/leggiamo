@@ -39,6 +39,6 @@ Nota: il repository pubblico contiene solo il programma. Parole, voci e foto res
   - Se si inserisce una parola che esiste già, le due vengono unite.
 - **Importa più file audio:** si scelgono molti mp3 insieme; da `cane.mp3` nasce la parola «cane». Se la parola esiste già, le vengono aggiunti i gruppi scelti.
 - **Metti a riposo:** la parola resta in archivio ma non compare nelle sessioni (rotazione alla Doman).
-- **Sessione:** dalla home si tocca un gruppo. Toccando la parola si risente il suono. × chiude la sessione.
+- **Sessione:** dalla home si tocca un gruppo. Tra una parola e l'altra c'è un attimo di schermo bianco (0,3 s, regolabile). Toccando la parola si risente il suono. In modalità manuale ‹ torna indietro e › va avanti. × chiude la sessione. L'ordine delle parole è mescolato a ogni sessione.
 - **Copia di sicurezza:** salva un file `.json` con tutto (parole, voci, foto). Serve anche per passare i dati su un altro tablet.
 - **Consiglio:** con «Fissa app» di Android (Impostazioni → Sicurezza) la bambina non può uscire dall'app.

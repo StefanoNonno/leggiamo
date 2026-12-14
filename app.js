@@ -22,6 +22,7 @@ const IMP_BASE = {
   perSessione: 5,        // Doman: gruppi di 5 parole
   automatico: true,      // avanza da solo
   pausa: 1.5,            // secondi di pausa dopo il suono
+  bianco: 0.3,           // secondi di schermo bianco tra una parola e l'altra
   colore: '#d00000',     // rosso
   dimensione: 38,        // altezza della parola in % dello schermo
   casuale: true,         // mescola l'ordine a ogni sessione
@@ -124,20 +125,41 @@ async function disegnaHome() {
 // ---------------------------------------------------------------------
 let sessione = null;   // { lista, indice, giro }
 let blocco = null;     // per tenere acceso lo schermo
+let ultimaMostrata = null;   // id dell'ultima parola della sessione precedente
+
+// Mescolamento di Fisher-Yates: come mescolare un mazzo di carte.
+// Dall'ultima posizione alla seconda, scambia ogni carta con una
+// scelta a caso tra quelle che la precedono (lei compresa).
+// Ogni ordine possibile ha la stessa probabilità.
+function mescola(v) {
+  for (let i = v.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [v[i], v[j]] = [v[j], v[i]];
+  }
+  return v;
+}
 
 async function avviaSessione(gruppo) {
   let lista = (await DB.tutte()).filter(p => p.attiva && (!gruppo || p.gruppi.includes(gruppo)));
   // Prima le parole viste meno volte e da più tempo
   lista.sort((a, b) => (a.viste - b.viste) || ((a.ultimaVista || 0) - (b.ultimaVista || 0)));
   lista = lista.slice(0, imp.perSessione);
-  if (imp.casuale) lista.sort(() => Math.random() - 0.5);
   if (!lista.length) return;
+  if (imp.casuale) {
+    mescola(lista);
+    // La prima parola non deve essere l'ultima vista nella sessione precedente
+    if (lista.length > 1 && lista[0].id === ultimaMostrata) {
+      const j = 1 + Math.floor(Math.random() * (lista.length - 1));
+      [lista[0], lista[j]] = [lista[j], lista[0]];
+    }
+  }
 
   sessione = { lista, indice: -1, giro: 0 };
   mostra('sessione');
   try { await document.documentElement.requestFullscreen(); } catch (e) {}
   try { blocco = await navigator.wakeLock.request('screen'); } catch (e) {}
   $('#avanti').classList.toggle('nascosto', imp.automatico);
+  $('#indietro').classList.toggle('nascosto', imp.automatico);
   prossima();
 }
 
@@ -148,6 +170,17 @@ function prossima() {
   mostraParola(sessione.lista[sessione.indice]);
 }
 
+function precedente() {
+  if (!sessione || sessione.indice <= 0) return;
+  if (sessione.finita) {               // dalla stella si torna all'ultima parola
+    sessione.finita = false;
+    sessione.indice = sessione.lista.length;
+    $('#avanti').classList.remove('nascosto');
+  }
+  sessione.indice--;
+  mostraParola(sessione.lista[sessione.indice]);
+}
+
 // "giro" serve a interrompere le attese se si tocca › o × nel frattempo
 async function mostraParola(p) {
   const giro = ++sessione.giro;
@@ -155,10 +188,19 @@ async function mostraParola(p) {
 
   $('#foto').classList.add('nascosto');
   $('#stella').classList.add('nascosto');
+  // La freccia indietro non serve sulla prima parola
+  $('#indietro').style.visibility = sessione.indice > 0 ? 'visible' : 'hidden';
+  ultimaMostrata = p.id;
+
+  // Un attimo di bianco tra una parola e l'altra: la parola nuova
+  // compare tutta intera e ferma, come un cartoncino girato
   const el = $('#parola');
+  el.style.visibility = 'hidden';
+  if (imp.bianco > 0) { await attesa(imp.bianco * 1000); if (!ancora()) return; }
   el.textContent = p.testo;
   el.classList.remove('nascosto');
   adatta(el);
+  el.style.visibility = 'visible';
 
   // Lo sguardo arriva prima sulla parola, poi la voce la "legge"
   await attesa(400); if (!ancora()) return;
@@ -200,6 +242,7 @@ function fineSessione() {
   $('#foto').classList.add('nascosto');
   $('#stella').classList.remove('nascosto');
   $('#avanti').classList.add('nascosto');
+  $('#indietro').style.visibility = imp.automatico ? 'hidden' : 'visible';
   sessione.finita = true;
 }
 
@@ -217,6 +260,7 @@ $('#parola').addEventListener('click', () => {       // tocca la parola: la rise
   if (sessione && !sessione.finita) Audio2.suona(sessione.lista[sessione.indice].audio);
 });
 $('#avanti').addEventListener('click', e => { e.stopPropagation(); Audio2.ferma(); prossima(); });
+$('#indietro').addEventListener('click', e => { e.stopPropagation(); Audio2.ferma(); precedente(); });
 $('#esci-sessione').addEventListener('click', e => { e.stopPropagation(); esciSessione(); });
 $('#cartellone').addEventListener('click', e => {    // tocco sulla stella finale: torna alla home
   if (sessione && sessione.finita) esciSessione();
@@ -580,7 +624,10 @@ $('#form-imp').addEventListener('input', e => {
   const el = e.target;
   if (el.type === 'checkbox') imp[el.name] = el.checked;
   else if (el.name === 'automatico') imp.automatico = el.value === '1';
-  else if (el.type === 'number' || el.type === 'range') { const n = Number(el.value); if (n > 0) imp[el.name] = n; }
+  else if (el.type === 'number' || el.type === 'range') {
+    const n = Number(el.value);
+    if (el.value !== '' && n >= Number(el.min || 0)) imp[el.name] = n;
+  }
   else imp[el.name] = el.value;
   salvaImp();
   anteprima();
